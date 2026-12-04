@@ -43,9 +43,10 @@ internal static class Settings
 
     // Unified brightness scale (+100 Windows hardware .. 0 .. -NegativeScaleLimit sub-zero filter).
     public static readonly Setting<int> NegativeScaleLimit = new(500);
-    public static readonly Setting<int> FilterStep = new(10);
-    public static readonly Setting<int> WindowsStep = new(5);
+    public static readonly Setting<int> FilterStep = new(1);
+    public static readonly Setting<int> WindowsStep = new(1);
     public static readonly Setting<int> MaxFilterOpacityPercent = new(98);
+    public static readonly Setting<bool> EnableHoldAcceleration = new(true);
     public static readonly Setting<bool> UsePerceptualCurve = new(true);
 
     // Color filter & eye care.

@@ -18,11 +18,14 @@ internal sealed class DimmerController : IDisposable
     readonly BrightnessOsdForm _osdForm;
     readonly EyeRestToastForm _eyeRestForm;
     readonly System.Windows.Forms.Timer _eyeRestTimer;
+    readonly System.Windows.Forms.Timer _persistTimer;
 
     int _windowsBrightness;
     int _filterLevel;
     int _lastAppliedWinBrightness = -1;
     bool _hardwareBrightnessSupported = true;
+    double _stepRemainder;
+    bool _persistPending;
 
     int _cachedScaleLimit = -1;
     int _cachedMaxOpacity = -1;
@@ -79,6 +82,9 @@ internal sealed class DimmerController : IDisposable
         _eyeRestTimer = new System.Windows.Forms.Timer();
         _eyeRestTimer.Tick += (_, _) => _eyeRestForm.ShowReminder();
 
+        _persistTimer = new System.Windows.Forms.Timer { Interval = 400 };
+        _persistTimer.Tick += (_, _) => FlushPendingPersistence();
+
         RefreshVisuals(showOsd: false);
         SyncEyeRestTimer();
         Log($"DimmerController initialized; winBrightness={_windowsBrightness}; hwSupported={_hardwareBrightnessSupported}; filterLevel={_filterLevel}/{NegativeScaleLimit}", isRun: IsLogEnabled);
@@ -87,30 +93,63 @@ internal sealed class DimmerController : IDisposable
     public static int ClampScaleLimit(int value) => Math.Clamp(value, 10, ColorFilterPresets.MaxFineUnits);
 
     /// <summary>
+    /// Computes the hold-acceleration step bonus after <paramref name="heldSeconds"/>:
+    /// +1 across the first 3 s (0 -> 3 s), +1 across the next 4 s (3 -> 7 s),
+    /// and +2 across the next 5 s (7 -> 12 s), continuing at +2 per 5 s for as long as the key remains held.
+    /// </summary>
+    public static double ComputeHoldAccelerationBonus(double heldSeconds)
+    {
+        if (heldSeconds <= 0.0)
+            return 0.0;
+        if (heldSeconds <= 3.0)
+            return heldSeconds / 3.0;
+        if (heldSeconds <= 7.0)
+            return 1.0 + (heldSeconds - 3.0) / 4.0;
+        return 2.0 + 2.0 * (heldSeconds - 7.0) / 5.0;
+    }
+
+    /// <summary>Clears any accumulated fractional step remainder when a held hotkey is released.</summary>
+    public void ResetHoldAccumulator() => _stepRemainder = 0.0;
+
+    /// <summary>
     /// Handles the decrease shortcut (<c>AltGr + ç</c> by default):
     /// when <c>FilterLevel == 0</c> and Windows brightness is above <c>0</c>, lowers Windows brightness down to <c>0</c>;
     /// once Windows brightness is <c>0</c>, increases <c>FilterLevel</c> toward <c>NegativeScaleLimit</c> (<c>-500</c> default).
     /// </summary>
-    public void StepDecrease()
+    public void StepDecrease(double accelerationBonus = 0.0, bool resetAccumulator = true)
     {
+        if (resetAccumulator)
+            _stepRemainder = 0.0;
+
         SyncHardwareBrightnessBeforeStep();
 
         if (_filterLevel == 0 && _hardwareBrightnessSupported && _windowsBrightness > 0)
         {
-            int winStep = Math.Clamp(Settings.WindowsStep.Value, 1, 100);
-            int nextWin = Math.Max(0, _windowsBrightness - winStep);
+            int winBase = Math.Clamp(Settings.WindowsStep.Value, 1, 100);
+            int winDelta = ConsumeAcceleratedStep(winBase, accelerationBonus);
+            if (winDelta < 1)
+                return;
+
+            int nextWin = Math.Max(0, _windowsBrightness - winDelta);
+            if (nextWin == 0)
+                _stepRemainder = 0.0;
+
             ApplyWindowsBrightness(nextWin);
-            Log($"StepDecrease -> WindowsBrightness={_windowsBrightness}", isRun: IsLogEnabled);
+            Log($"StepDecrease -> WindowsBrightness={_windowsBrightness}; delta={winDelta}", isRun: IsLogEnabled);
             RefreshVisuals(showOsd: Settings.ShowOsdIndicator.Value, forceNegativeOsd: false);
             return;
         }
 
         int limit = NegativeScaleLimit;
-        int filterStep = Math.Clamp(Settings.FilterStep.Value, 1, limit);
-        _filterLevel = Math.Clamp(_filterLevel + filterStep, 0, limit);
+        int filterBase = Math.Clamp(Settings.FilterStep.Value, 1, limit);
+        int filterDelta = ConsumeAcceleratedStep(filterBase, accelerationBonus);
+        if (filterDelta < 1)
+            return;
+
+        _filterLevel = Math.Clamp(_filterLevel + filterDelta, 0, limit);
         PersistFilterIfConfigured();
         RefreshVisuals(showOsd: Settings.ShowOsdIndicator.Value, forceNegativeOsd: true);
-        Log($"StepDecrease -> FilterLevel=-{_filterLevel}/{limit}; fineUnits={CurrentFineUnits4080}/4080", isRun: IsLogEnabled);
+        Log($"StepDecrease -> FilterLevel=-{_filterLevel}/{limit}; delta={filterDelta}; fineUnits={CurrentFineUnits4080}/4080", isRun: IsLogEnabled);
     }
 
     /// <summary>
@@ -118,28 +157,51 @@ internal sealed class DimmerController : IDisposable
     /// while <c>FilterLevel &gt; 0</c>, fades out the filter down to <c>0</c> without raising Windows brightness;
     /// once <c>FilterLevel == 0</c>, raises Windows brightness toward <c>+100</c>.
     /// </summary>
-    public void StepIncrease()
+    public void StepIncrease(double accelerationBonus = 0.0, bool resetAccumulator = true)
     {
+        if (resetAccumulator)
+            _stepRemainder = 0.0;
+
         if (_filterLevel > 0)
         {
             int limit = NegativeScaleLimit;
-            int filterStep = Math.Clamp(Settings.FilterStep.Value, 1, limit);
-            _filterLevel = Math.Max(0, _filterLevel - filterStep);
+            int filterBase = Math.Clamp(Settings.FilterStep.Value, 1, limit);
+            int filterDelta = ConsumeAcceleratedStep(filterBase, accelerationBonus);
+            if (filterDelta < 1)
+                return;
+
+            _filterLevel = Math.Max(0, _filterLevel - filterDelta);
+            if (_filterLevel == 0)
+                _stepRemainder = 0.0;
+
             PersistFilterIfConfigured();
             RefreshVisuals(showOsd: Settings.ShowOsdIndicator.Value, forceNegativeOsd: _filterLevel > 0);
-            Log($"StepIncrease -> FilterLevel=-{_filterLevel}/{limit}; fineUnits={CurrentFineUnits4080}/4080", isRun: IsLogEnabled);
+            Log($"StepIncrease -> FilterLevel=-{_filterLevel}/{limit}; delta={filterDelta}; fineUnits={CurrentFineUnits4080}/4080", isRun: IsLogEnabled);
             return;
         }
 
         if (_hardwareBrightnessSupported)
         {
             SyncHardwareBrightnessBeforeStep();
-            int winStep = Math.Clamp(Settings.WindowsStep.Value, 1, 100);
-            int nextWin = Math.Min(100, _windowsBrightness + winStep);
+            int winBase = Math.Clamp(Settings.WindowsStep.Value, 1, 100);
+            int winDelta = ConsumeAcceleratedStep(winBase, accelerationBonus);
+            if (winDelta < 1)
+                return;
+
+            int nextWin = Math.Min(100, _windowsBrightness + winDelta);
             ApplyWindowsBrightness(nextWin);
-            Log($"StepIncrease -> WindowsBrightness={_windowsBrightness}", isRun: IsLogEnabled);
+            Log($"StepIncrease -> WindowsBrightness={_windowsBrightness}; delta={winDelta}", isRun: IsLogEnabled);
             RefreshVisuals(showOsd: Settings.ShowOsdIndicator.Value, forceNegativeOsd: false);
         }
+    }
+
+    int ConsumeAcceleratedStep(int baseStep, double accelerationBonus)
+    {
+        _stepRemainder += baseStep + Math.Max(0.0, accelerationBonus);
+        int whole = (int)_stepRemainder;
+        if (whole >= 1)
+            _stepRemainder -= whole;
+        return whole;
     }
 
     /// <summary>Immediately clears the active screen filter to <c>0</c>.</summary>
@@ -295,6 +357,18 @@ internal sealed class DimmerController : IDisposable
             return;
 
         Settings.SavedFilterLevel.Value = _filterLevel;
+        _persistPending = true;
+        _persistTimer.Stop();
+        _persistTimer.Start();
+    }
+
+    void FlushPendingPersistence()
+    {
+        _persistTimer.Stop();
+        if (!_persistPending)
+            return;
+
+        _persistPending = false;
         ApplicationServices.SaveSettings();
     }
 
@@ -303,6 +377,8 @@ internal sealed class DimmerController : IDisposable
         if (_disposed)
             return;
         _disposed = true;
+        FlushPendingPersistence();
+        _persistTimer.Dispose();
         _eyeRestTimer.Stop();
         _eyeRestTimer.Dispose();
     }

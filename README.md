@@ -9,9 +9,10 @@
 ## Features
 
 - **Unified `-500 .. +100` Brightness Axis:**
-  - **`AltGr + ç` (Decrease):** Lowers Windows hardware brightness (`\\.\LCD` IOCTL + active power-scheme sync) down to `0`, then smoothly deepens the sub-zero screen filter (`0 -> -500`).
+  - **`AltGr + ç` (Decrease):** Lowers Windows hardware brightness (`\\.\LCD` IOCTL + active power-scheme sync) down to `0` in `1`-unit steps by default, then smoothly deepens the sub-zero screen filter (`0 -> -500`).
   - **`AltGr + .` (Increase):** Fades the active sub-zero filter back to `0` **without** raising hardware brightness first; once the filter reaches `0`, raises Windows brightness (`0 -> +100`).
-  - All hotkeys, step sizes, and the negative scale ceiling (`10 .. 4080`) are customizable in Settings.
+  - **Toggleable Hold Acceleration:** Single taps step by `1` unit for maximum precision, while holding a hotkey smoothly accelerates (`+1` over the first `3 s`, `+1` over the next `4 s`, `+2` over the next `5 s`) for as long as held and resets immediately on release.
+  - All hotkeys, step sizes, hold acceleration, and the negative scale ceiling (`10 .. 4080`) are customizable via sliding toggle switches and numeric inputs in Settings.
 - **Sub-Byte Blue-Noise Surface (`0 .. 4080` Units, Zero `byte` Rounding):** Replaces legacy 8-bit `SetLayeredWindowAttributes` with a reusable per-monitor 32-bit `CreateDIBSection` + `UpdateLayeredWindow` surface driven by a `256×256` 16-substep Interleaved Gradient Noise (Blue-Noise) matrix. Avoids spatial aliasing against `6-bit + FRC` IPS panel polarity grids and hides overlay surfaces completely (`SW_HIDE`) at `0` for `0%` idle CPU and GPU overhead.
 - **Zero-Dead-Step Perceptual Mapping:** Maps any configured negative scale (`-500` default) through the **NEMA DICOM PS3.14 Barten human-eye JND** curve with strict isotonic monotonicity so every single `1`-point step produces a real physical pixel transition.
 - **Windows 11 Native-Matching Acrylic OSD:** Displays a rounded DWM Acrylic indicator above the taskbar—standard cyan-blue (`#67BCE8`) left-to-right in `0 .. +100`, and soft neon-red (`#FF5263`) growing right-to-left in the sub-zero filter range.

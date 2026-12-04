@@ -40,10 +40,17 @@ internal sealed class DimmerApplicationContext : ApplicationContext
 
     readonly EventWaitHandle _showSettingsEvent;
     readonly RegisteredWaitHandle _ipcWaitRegistration;
+    readonly Stopwatch _holdStopwatch = new();
+    readonly System.Windows.Forms.Timer _holdReleaseTimer;
 
     readonly List<string> _hotkeyConflicts = [];
     IntPtr _powerNotifyHandle;
     MainSettingsForm? _settingsForm;
+    int _activeHoldHotkeyId;
+    int _activeHoldVk;
+    bool _canPollAsyncKey;
+    bool _repeatStarted;
+    long _lastHotkeyTickMs;
     bool _hotkeysSuspended;
     bool _isTerminating;
 
@@ -65,6 +72,9 @@ internal sealed class DimmerApplicationContext : ApplicationContext
 
         _sinkWindow = new MessageSinkWindow(this);
         _ = _sinkWindow.Handle; // Force HWND creation without showing any window.
+
+        _holdReleaseTimer = new System.Windows.Forms.Timer { Interval = 15 };
+        _holdReleaseTimer.Tick += (_, _) => CheckHeldKeyRelease();
 
         RegisterPowerNotification();
         ApplyAndRegisterHotkeys();
@@ -204,6 +214,7 @@ internal sealed class DimmerApplicationContext : ApplicationContext
             _osdForm.HideOsd();
             UnregisterAllHotkeys();
             UnregisterPowerNotification();
+            _holdReleaseTimer.Dispose();
             _notifyIcon.Visible = false;
 
             if (_settingsForm is { IsDisposed: false })
@@ -242,6 +253,7 @@ internal sealed class DimmerApplicationContext : ApplicationContext
 
     void UnregisterAllHotkeys()
     {
+        ResetHoldState();
         if (!_sinkWindow.IsHandleCreated)
             return;
 
@@ -299,18 +311,83 @@ internal sealed class DimmerApplicationContext : ApplicationContext
 
     void HandleHotkeyMessage(int hotkeyId)
     {
-        switch (hotkeyId)
+        if (hotkeyId == HotkeyIdReset)
         {
-            case HotkeyIdDecrease:
-                _controller.StepDecrease();
-                break;
-            case HotkeyIdIncrease:
-                _controller.StepIncrease();
-                break;
-            case HotkeyIdReset:
-                _controller.ResetFilter();
-                break;
+            ResetHoldState();
+            _controller.ResetFilter();
+            return;
         }
+
+        if (hotkeyId is not (HotkeyIdDecrease or HotkeyIdIncrease))
+            return;
+
+        long nowMs = Environment.TickCount64;
+        long maxGapMs = _repeatStarted ? 600L : 1150L;
+        if (_activeHoldHotkeyId == hotkeyId && nowMs - _lastHotkeyTickMs > maxGapMs)
+            ResetHoldState();
+
+        bool isNewPress = _activeHoldHotkeyId != hotkeyId;
+        if (isNewPress)
+        {
+            uint vk = hotkeyId == HotkeyIdDecrease
+                ? GetEffectiveDecreaseHotkey().VirtualKey
+                : GetEffectiveIncreaseHotkey().VirtualKey;
+
+            _activeHoldHotkeyId = hotkeyId;
+            _activeHoldVk = (int)vk;
+            _repeatStarted = false;
+            _lastHotkeyTickMs = nowMs;
+            _canPollAsyncKey = _activeHoldVk != 0 && (NativeExtra.GetAsyncKeyState(_activeHoldVk) & 0x8000) != 0;
+            _holdStopwatch.Restart();
+            _holdReleaseTimer.Start();
+
+            if (hotkeyId == HotkeyIdDecrease)
+                _controller.StepDecrease(accelerationBonus: 0.0, resetAccumulator: true);
+            else
+                _controller.StepIncrease(accelerationBonus: 0.0, resetAccumulator: true);
+            return;
+        }
+
+        _repeatStarted = true;
+        _lastHotkeyTickMs = nowMs;
+        double bonus = Settings.EnableHoldAcceleration.Value
+            ? DimmerController.ComputeHoldAccelerationBonus(_holdStopwatch.Elapsed.TotalSeconds)
+            : 0.0;
+
+        if (hotkeyId == HotkeyIdDecrease)
+            _controller.StepDecrease(accelerationBonus: bonus, resetAccumulator: false);
+        else
+            _controller.StepIncrease(accelerationBonus: bonus, resetAccumulator: false);
+    }
+
+    void CheckHeldKeyRelease()
+    {
+        if (_activeHoldHotkeyId == 0)
+        {
+            _holdReleaseTimer.Stop();
+            return;
+        }
+
+        if (_canPollAsyncKey && _activeHoldVk != 0 && (NativeExtra.GetAsyncKeyState(_activeHoldVk) & 0x8000) == 0)
+        {
+            ResetHoldState();
+            return;
+        }
+
+        long maxGapMs = _repeatStarted ? 600L : 1150L;
+        if (Environment.TickCount64 - _lastHotkeyTickMs > maxGapMs)
+            ResetHoldState();
+    }
+
+    void ResetHoldState()
+    {
+        _activeHoldHotkeyId = 0;
+        _activeHoldVk = 0;
+        _canPollAsyncKey = false;
+        _repeatStarted = false;
+        _holdStopwatch.Reset();
+        _holdReleaseTimer?.Stop();
+        _controller?.ResetHoldAccumulator();
     }
 
     void HandlePowerBroadcast(IntPtr wParam, IntPtr lParam)
@@ -343,6 +420,7 @@ internal sealed class DimmerApplicationContext : ApplicationContext
 
             UnregisterAllHotkeys();
             UnregisterPowerNotification();
+            _holdReleaseTimer.Dispose();
 
             _notifyIcon.Visible = false;
             _notifyIcon.Dispose();

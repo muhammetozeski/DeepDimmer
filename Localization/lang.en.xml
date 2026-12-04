@@ -31,6 +31,7 @@
   <s name="LabelFilterStep">Filter Step:</s>
   <s name="LabelWindowsStep">Windows Brightness Step:</s>
   <s name="LabelMaxOpacity">Maximum Dimming (%):</s>
+  <s name="CheckHoldAcceleration">Accelerate while holding hotkey (+1 in 3 s, +1 in next 4 s, +2 in next 5 s)</s>
   <s name="CheckPerceptualCurve">Use balanced eye-perception JND curve (DICOM Barten — uniform steps)</s>
   <s name="LabelColorPreset">Color Profile:</s>
   <s name="LabelHexColor">Hex / RGB (#RRGGBB):</s>

@@ -49,6 +49,7 @@ internal static class Strings
     public static string LabelFilterStep = "Filtre Değişim Adımı:";
     public static string LabelWindowsStep = "Windows Parlaklık Adımı:";
     public static string LabelMaxOpacity = "Maksimum Karartma (%):";
+    public static string CheckHoldAcceleration = "Basılı tutarken ivmeli hızlanma (3 sn +1, sonraki 4 sn +1, sonraki 5 sn +2)";
     public static string CheckPerceptualCurve = "Göz algısına göre dengeli JND eğrisi kullan (DICOM Barten — her basış eşit hissedilir)";
 
     // Color & eye options.

@@ -70,7 +70,8 @@ internal sealed class MainSettingsForm : Form
     readonly TextBox _txtWindowsStep = new();
     readonly Label _lblMaxOpacity = new();
     readonly TextBox _txtMaxOpacity = new();
-    readonly CheckBox _chkPerceptualCurve = new();
+    readonly ToggleSwitch _tglHoldAcceleration = new();
+    readonly ToggleSwitch _tglPerceptualCurve = new();
 
     // Group 4: Color & Eye Options
     readonly GroupBox _grpColorEye = new();
@@ -81,10 +82,10 @@ internal sealed class MainSettingsForm : Form
     readonly Panel _pnlColorSwatch = new();
     readonly Button _btnPickColor = new();
     readonly Label _lblPresetDesc = new();
-    readonly CheckBox _chkInternalOnly = new();
-    readonly CheckBox _chkShowOsd = new();
-    readonly CheckBox _chkRememberStartup = new();
-    readonly CheckBox _chkEyeRest = new();
+    readonly ToggleSwitch _tglInternalOnly = new();
+    readonly ToggleSwitch _tglShowOsd = new();
+    readonly ToggleSwitch _tglRememberStartup = new();
+    readonly ToggleSwitch _tglEyeRest = new();
 
     // Footer
     readonly Label _lblStatus = new();
@@ -365,11 +366,18 @@ internal sealed class MainSettingsForm : Form
         ConfigureNumericBox(_txtMaxOpacity);
         WireScaleBoxEvents(_txtMaxOpacity);
 
-        ConfigureCheckBox(_chkPerceptualCurve);
-        _chkPerceptualCurve.CheckedChanged += (_, _) =>
+        ConfigureToggleSwitch(_tglHoldAcceleration);
+        _tglHoldAcceleration.CheckedChanged += (_, _) =>
         {
             if (_suppressEvents) return;
-            Settings.UsePerceptualCurve.Value = _chkPerceptualCurve.Checked;
+            Settings.EnableHoldAcceleration.Value = _tglHoldAcceleration.Checked;
+        };
+
+        ConfigureToggleSwitch(_tglPerceptualCurve);
+        _tglPerceptualCurve.CheckedChanged += (_, _) =>
+        {
+            if (_suppressEvents) return;
+            Settings.UsePerceptualCurve.Value = _tglPerceptualCurve.Checked;
             _controller.ApplySettingsChanged();
         };
 
@@ -383,8 +391,11 @@ internal sealed class MainSettingsForm : Form
         precGrid.Controls.Add(_lblMaxOpacity, 2, 1);
         precGrid.Controls.Add(_txtMaxOpacity, 3, 1);
 
-        precGrid.Controls.Add(_chkPerceptualCurve, 0, 2);
-        precGrid.SetColumnSpan(_chkPerceptualCurve, 4);
+        precGrid.Controls.Add(_tglHoldAcceleration, 0, 2);
+        precGrid.SetColumnSpan(_tglHoldAcceleration, 4);
+
+        precGrid.Controls.Add(_tglPerceptualCurve, 0, 3);
+        precGrid.SetColumnSpan(_tglPerceptualCurve, 4);
 
         _grpPrecision.Controls.Add(precGrid);
         root.Controls.Add(_grpPrecision, 0, 3);
@@ -452,45 +463,46 @@ internal sealed class MainSettingsForm : Form
             ColumnCount = 2,
             Margin = new Padding(0, 2, 0, 0)
         };
-        checksGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
-        checksGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
+        checksGrid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        checksGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
 
-        ConfigureCheckBox(_chkInternalOnly);
-        _chkInternalOnly.CheckedChanged += (_, _) =>
+        ConfigureToggleSwitch(_tglInternalOnly);
+        _tglInternalOnly.Margin = new Padding(4, 4, 36, 3);
+        _tglInternalOnly.CheckedChanged += (_, _) =>
         {
             if (_suppressEvents) return;
-            Settings.InternalPanelOnly.Value = _chkInternalOnly.Checked;
+            Settings.InternalPanelOnly.Value = _tglInternalOnly.Checked;
             _controller.ApplySettingsChanged();
         };
 
-        ConfigureCheckBox(_chkShowOsd);
-        _chkShowOsd.CheckedChanged += (_, _) =>
+        ConfigureToggleSwitch(_tglShowOsd);
+        _tglShowOsd.CheckedChanged += (_, _) =>
         {
             if (_suppressEvents) return;
-            Settings.ShowOsdIndicator.Value = _chkShowOsd.Checked;
+            Settings.ShowOsdIndicator.Value = _tglShowOsd.Checked;
         };
 
-        ConfigureCheckBox(_chkRememberStartup);
-        _chkRememberStartup.CheckedChanged += (_, _) =>
+        ConfigureToggleSwitch(_tglRememberStartup);
+        _tglRememberStartup.CheckedChanged += (_, _) =>
         {
             if (_suppressEvents) return;
-            Settings.RememberFilterOnStartup.Value = _chkRememberStartup.Checked;
-            if (_chkRememberStartup.Checked)
+            Settings.RememberFilterOnStartup.Value = _tglRememberStartup.Checked;
+            if (_tglRememberStartup.Checked)
                 Settings.SavedFilterLevel.Value = _controller.FilterLevel;
         };
 
-        ConfigureCheckBox(_chkEyeRest);
-        _chkEyeRest.CheckedChanged += (_, _) =>
+        ConfigureToggleSwitch(_tglEyeRest);
+        _tglEyeRest.CheckedChanged += (_, _) =>
         {
             if (_suppressEvents) return;
-            Settings.EnableEyeRest202020.Value = _chkEyeRest.Checked;
+            Settings.EnableEyeRest202020.Value = _tglEyeRest.Checked;
             _controller.ApplySettingsChanged();
         };
 
-        checksGrid.Controls.Add(_chkInternalOnly, 0, 0);
-        checksGrid.Controls.Add(_chkShowOsd, 1, 0);
-        checksGrid.Controls.Add(_chkRememberStartup, 0, 1);
-        checksGrid.Controls.Add(_chkEyeRest, 1, 1);
+        checksGrid.Controls.Add(_tglInternalOnly, 0, 0);
+        checksGrid.Controls.Add(_tglShowOsd, 1, 0);
+        checksGrid.Controls.Add(_tglRememberStartup, 0, 1);
+        checksGrid.Controls.Add(_tglEyeRest, 1, 1);
 
         colorGrid.Controls.Add(_lblColorPreset, 0, 0);
         colorGrid.Controls.Add(_cmbColorPreset, 1, 0);
@@ -574,13 +586,14 @@ internal sealed class MainSettingsForm : Form
             _txtFilterStep.Text = Settings.FilterStep.Value.ToString(CultureInfo.InvariantCulture);
             _txtWindowsStep.Text = Settings.WindowsStep.Value.ToString(CultureInfo.InvariantCulture);
             _txtMaxOpacity.Text = Settings.MaxFilterOpacityPercent.Value.ToString(CultureInfo.InvariantCulture);
-            _chkPerceptualCurve.Checked = Settings.UsePerceptualCurve.Value;
+            _tglHoldAcceleration.SetCheckedImmediate(Settings.EnableHoldAcceleration.Value);
+            _tglPerceptualCurve.SetCheckedImmediate(Settings.UsePerceptualCurve.Value);
 
             _txtHexColor.Text = Settings.CustomFilterHex.Value;
-            _chkInternalOnly.Checked = Settings.InternalPanelOnly.Value;
-            _chkShowOsd.Checked = Settings.ShowOsdIndicator.Value;
-            _chkRememberStartup.Checked = Settings.RememberFilterOnStartup.Value;
-            _chkEyeRest.Checked = Settings.EnableEyeRest202020.Value;
+            _tglInternalOnly.SetCheckedImmediate(Settings.InternalPanelOnly.Value);
+            _tglShowOsd.SetCheckedImmediate(Settings.ShowOsdIndicator.Value);
+            _tglRememberStartup.SetCheckedImmediate(Settings.RememberFilterOnStartup.Value);
+            _tglEyeRest.SetCheckedImmediate(Settings.EnableEyeRest202020.Value);
 
             _trkWinBrightness.Enabled = _controller.HardwareBrightnessSupported;
             _txtWinBrightness.Enabled = _controller.HardwareBrightnessSupported;
@@ -624,16 +637,17 @@ internal sealed class MainSettingsForm : Form
             _lblFilterStep.Text = Strings.LabelFilterStep;
             _lblWindowsStep.Text = Strings.LabelWindowsStep;
             _lblMaxOpacity.Text = Strings.LabelMaxOpacity;
-            _chkPerceptualCurve.Text = Strings.CheckPerceptualCurve;
+            _tglHoldAcceleration.Text = Strings.CheckHoldAcceleration;
+            _tglPerceptualCurve.Text = Strings.CheckPerceptualCurve;
 
             _grpColorEye.Text = Strings.GroupColorAndEye;
             _lblColorPreset.Text = Strings.LabelColorPreset;
             _lblHexColor.Text = Strings.LabelHexColor;
             _btnPickColor.Text = Strings.ButtonPickColor;
-            _chkInternalOnly.Text = Strings.CheckInternalOnly;
-            _chkShowOsd.Text = Strings.CheckShowOsd;
-            _chkRememberStartup.Text = Strings.CheckRememberStartup;
-            _chkEyeRest.Text = Strings.CheckEyeRest202020;
+            _tglInternalOnly.Text = Strings.CheckInternalOnly;
+            _tglShowOsd.Text = Strings.CheckShowOsd;
+            _tglRememberStartup.Text = Strings.CheckRememberStartup;
+            _tglEyeRest.Text = Strings.CheckEyeRest202020;
 
             PopulatePresetCombo();
             RefreshHotkeyTexts();
@@ -1052,14 +1066,15 @@ internal sealed class MainSettingsForm : Form
         Settings.FilterStep.Value = fStep;
         Settings.WindowsStep.Value = wStep;
         Settings.MaxFilterOpacityPercent.Value = maxOp;
-        Settings.UsePerceptualCurve.Value = _chkPerceptualCurve.Checked;
-        Settings.InternalPanelOnly.Value = _chkInternalOnly.Checked;
-        Settings.ShowOsdIndicator.Value = _chkShowOsd.Checked;
-        Settings.RememberFilterOnStartup.Value = _chkRememberStartup.Checked;
+        Settings.EnableHoldAcceleration.Value = _tglHoldAcceleration.Checked;
+        Settings.UsePerceptualCurve.Value = _tglPerceptualCurve.Checked;
+        Settings.InternalPanelOnly.Value = _tglInternalOnly.Checked;
+        Settings.ShowOsdIndicator.Value = _tglShowOsd.Checked;
+        Settings.RememberFilterOnStartup.Value = _tglRememberStartup.Checked;
 
         CommitAndApplyHotkeysLive();
         _controller.ApplySettingsChanged();
-        Settings.SavedFilterLevel.Value = _chkRememberStartup.Checked ? _controller.FilterLevel : 0;
+        Settings.SavedFilterLevel.Value = _tglRememberStartup.Checked ? _controller.FilterLevel : 0;
 
         OperationResult<bool> saveResult = ApplicationServices.SaveSettings();
         if (saveResult.Succeeded && showConfirmation && _context.ActiveHotkeyConflicts.Count == 0)
@@ -1169,11 +1184,11 @@ internal sealed class MainSettingsForm : Form
         box.Margin = new Padding(3, 4, 6, 4);
     }
 
-    static void ConfigureCheckBox(CheckBox chk)
+    static void ConfigureToggleSwitch(ToggleSwitch toggle)
     {
-        chk.AutoSize = true;
-        chk.ForeColor = FgPrimary;
-        chk.Margin = new Padding(4, 4, 8, 2);
+        toggle.AutoSize = true;
+        toggle.ForeColor = FgPrimary;
+        toggle.Margin = new Padding(4, 4, 8, 3);
     }
 
     static void ConfigureSecondaryButton(Button btn)

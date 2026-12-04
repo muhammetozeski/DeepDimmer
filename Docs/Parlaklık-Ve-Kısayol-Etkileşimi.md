@@ -8,9 +8,9 @@ Dizüstü bilgisayarların önemli bir bölümünde (doğrulanan Compal/Acer eDP
 
 Kullanıcı modundan `DisplayEnhancementOverride` veya olay sonrası geri yazma ile bu tuşu bastırmak istendiğinde, servis önce donanım parlaklığını yükseltip ardından uygulama geri çektiği için `%0` sınırında gözü rahatsız eden anlık parlama (`art-azal` sıçraması) oluşur. Bu nedenle `DeepDimmer`, sistemin yerleşik `Fn` tuşlarına müdahale etmez ve sürücü/servis yaması kurmaz; bunun yerine kendi küresel kısayolları üzerinden birleşik ölçeği kesintisiz yönetir.
 
-## 2. Birleşik Ölçek (`-NegativeScaleLimit .. +100`) ve `0` Sınırı Geçiş Kuralları
+## 2. Birleşik Ölçek (`-NegativeScaleLimit .. +100`), Varsayılan `1` Adım Hassasiyeti ve Basılı Tutuş İvmesi
 
-`Core/DimmerController.cs` tek bir birleşik parlaklık ekseni uygular:
+`Core/DimmerController.cs` tek bir birleşik parlaklık ekseni uygular (`WindowsStep = 1`, `FilterStep = 1` varsayılan):
 
 - **Azaltma kısayolu (varsayılan `AltGr + ç`):**
   1. Filtre kapalıyken (`FilterLevel == 0`) ve donanım parlaklığı `0`'ın üzerindeyken önce Windows donanım parlaklığını `WindowsStep` kadar `0`'a doğru indirir.
@@ -18,6 +18,10 @@ Kullanıcı modundan `DisplayEnhancementOverride` veya olay sonrası geri yazma 
 - **Artırma kısayolu (varsayılan `AltGr + .`):**
   1. Filtre aktifken (`FilterLevel > 0`) Windows donanım parlaklığına **dokunmaz** (`0`'da tutar); yalnızca katman filtresini `FilterStep` kadar `0`'a doğru soldurur.
   2. Filtre tamamen kapandığında (`FilterLevel == 0`) sonraki basışlar Windows donanım parlaklığını `+100`'e doğru yükseltir.
+- **Basılı tutuş ivmesi (`EnableHoldAcceleration`, kayan toggle ile açılıp kapatılabilir):**
+  - Tek basışta her zaman tam taban adım (`1` birim) uygulanır.
+  - Kısayol basılı tutulduğunda işletim sistemi tekrarlarıyla birlikte ek adım ivmesi (`ComputeHoldAccelerationBonus`) basılı tutulan süre boyunca kesintisiz artar: ilk `3` saniyede `+1`, sonraki `4` saniyede (`3..7 sn`) `+1`, sonraki `5` saniyede (`7..12 sn`) `+2` (ve daha uzun basılı tutuşta her `5` saniyede `+2`). Küsuratlı ivme `_stepRemainder` akümülatöründe kayıpsız biriktirilir; `0` sınırı geçilirken akümülatör temizlenerek sınırda sıçrama önlenir.
+  - Tuş bırakma anı `15 ms` aralıklı `GetAsyncKeyState` izleyicisiyle yakalanır; böylece hızlı art arda tek basışlar yanlışlıkla basılı tutuş sayılmaz. Ön planda yükseltilmiş (`UIPI` / Yönetici) bir pencere varken `GetAsyncKeyState` `0` dönerse tekrar aralığı zaman aşımı yedeği devreye girer.
 
 Her donanım adımı öncesinde `SyncHardwareBrightnessBeforeStep()` gerçek sürücü parlaklığını okur; ayrıca `DimmerApplicationContext` üzerindeki gizli mesaj penceresi `GUID_CONSOLE_DISPLAY_STATE` / `GuidVideoBrightness` güç bildirimlerini (`WM_POWERBROADCAST` / `PBT_POWERSETTINGCHANGE`) dinleyerek kullanıcının Windows Hızlı Ayarlar çubuğundan yaptığı dış değişiklikleri senkronize tutar.
 
