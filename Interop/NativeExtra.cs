@@ -129,6 +129,27 @@ internal static partial class NativeExtra
     [DllImport("user32.dll", ExactSpelling = true)]
     public static extern bool DestroyIcon(IntPtr hIcon);
 
+    [StructLayout(LayoutKind.Sequential)]
+    public struct NativeRect
+    {
+        public int Left;
+        public int Top;
+        public int Right;
+        public int Bottom;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct NotifyIconIdentifier
+    {
+        public uint Size;
+        public IntPtr WindowHandle;
+        public uint IconId;
+        public Guid GuidItem;
+    }
+
+    [DllImport("shell32.dll", ExactSpelling = true)]
+    public static extern int Shell_NotifyIconGetRect(in NotifyIconIdentifier identifier, out NativeRect iconLocation);
+
     [DllImport("user32.dll", ExactSpelling = true)]
     public static extern short GetAsyncKeyState(int vKey);
 

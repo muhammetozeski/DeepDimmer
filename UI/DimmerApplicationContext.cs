@@ -32,6 +32,7 @@ internal sealed class DimmerApplicationContext : ApplicationContext
 
     readonly Icon _appIcon;
     readonly NotifyIcon _notifyIcon;
+    readonly TrayWheelMonitor _trayWheelMonitor;
     readonly ContextMenuStrip _trayMenu;
     readonly ToolStripMenuItem _trayStatusItem;
     readonly ToolStripMenuItem _trayOpenSettingsItem;
@@ -113,6 +114,7 @@ internal sealed class DimmerApplicationContext : ApplicationContext
             if (e.Button == MouseButtons.Left)
                 ShowSettingsWindow();
         };
+        _trayWheelMonitor = new TrayWheelMonitor(_notifyIcon, _trayMenu, _sinkWindow, HandleTrayWheelStep);
 
         _controller.StateChanged += UpdateTrayTexts;
         LocManager.LanguageChanged += OnLanguageChanged;
@@ -215,6 +217,7 @@ internal sealed class DimmerApplicationContext : ApplicationContext
             UnregisterAllHotkeys();
             UnregisterPowerNotification();
             _holdReleaseTimer.Dispose();
+            _trayWheelMonitor.Dispose();
             _notifyIcon.Visible = false;
 
             if (_settingsForm is { IsDisposed: false })
@@ -360,6 +363,18 @@ internal sealed class DimmerApplicationContext : ApplicationContext
             _controller.StepIncrease(accelerationBonus: bonus, resetAccumulator: false);
     }
 
+    void HandleTrayWheelStep(int direction)
+    {
+        if (_isTerminating)
+            return;
+
+        ResetHoldState();
+        if (direction > 0)
+            _controller.StepIncrease();
+        else if (direction < 0)
+            _controller.StepDecrease();
+    }
+
     void CheckHeldKeyRelease()
     {
         if (_activeHoldHotkeyId == 0)
@@ -422,6 +437,7 @@ internal sealed class DimmerApplicationContext : ApplicationContext
             UnregisterPowerNotification();
             _holdReleaseTimer.Dispose();
 
+            _trayWheelMonitor.Dispose();
             _notifyIcon.Visible = false;
             _notifyIcon.Dispose();
             _trayMenu.Dispose();
