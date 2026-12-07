@@ -13,7 +13,7 @@ namespace DeepDimmer.Overlay;
 
 /// <summary>
 /// Manages click-through, focus-safe per-pixel layered overlay windows (<c>CreateDIBSection</c> + <c>UpdateLayeredWindow</c>)
-/// driven by a <c>256x256</c> 16-substep Blue-Noise dither matrix (<c>0..4080</c> physical alpha units, zero <c>byte</c> rounding),
+/// driven by a <c>256x256</c> 4-substep Blue-Noise dither matrix (<c>0..1020</c> physical alpha units, zero <c>byte</c> rounding),
 /// hiding surfaces completely at level <c>0</c> for zero CPU and GPU overhead.
 /// </summary>
 internal sealed class DimOverlayManager : IDisposable
@@ -21,10 +21,10 @@ internal sealed class DimOverlayManager : IDisposable
     const bool IsLogEnabled = true;
 
     /// <summary>
-    /// Precomputed 256x256 Interleaved Gradient Noise (Blue-Noise spectrum) threshold tile in <c>0..15</c>.
+    /// Precomputed 256x256 Interleaved Gradient Noise (Blue-Noise spectrum) threshold tile in <c>0..3</c>.
     /// Verified on 6-bit+FRC IPS eDP hardware not to alias with GPU/TCON spatial polarity inversion grids.
     /// </summary>
-    static readonly byte[] BlueNoiseTile16 = BuildBlueNoiseTile16();
+    static readonly byte[] BlueNoiseTile4 = BuildBlueNoiseTile4();
 
     readonly List<DimSurfaceForm> _surfaces = [];
     readonly System.Windows.Forms.Timer _topmostTimer;
@@ -50,7 +50,7 @@ internal sealed class DimOverlayManager : IDisposable
         _topmostTimer.Start();
     }
 
-    static byte[] BuildBlueNoiseTile16()
+    static byte[] BuildBlueNoiseTile4()
     {
         byte[] tile = new byte[256 * 256];
         for (int y = 0; y < 256; y++)
@@ -61,7 +61,7 @@ internal sealed class DimOverlayManager : IDisposable
                 double inner = 0.06711056 * x + 0.00583715 * y;
                 double ign = 52.9829189 * (inner - Math.Floor(inner));
                 double frac = ign - Math.Floor(ign);
-                tile[row | x] = (byte)Math.Clamp((int)(frac * 16.0), 0, 15);
+                tile[row | x] = (byte)Math.Clamp((int)(frac * 4.0), 0, 3);
             }
         }
         return tile;
@@ -79,15 +79,15 @@ internal sealed class DimOverlayManager : IDisposable
     }
 
     /// <summary>
-    /// Applies the RGB filter color and <c>0..4080</c> Blue-Noise alpha units directly to per-pixel DIB surfaces,
-    /// hiding all overlay windows when <paramref name="fineUnits4080"/> is <c>0</c>.
+    /// Applies the RGB filter color and <c>0..1020</c> Blue-Noise alpha units directly to per-pixel DIB surfaces,
+    /// hiding all overlay windows when <paramref name="fineUnits1020"/> is <c>0</c>.
     /// </summary>
-    public void ApplyFilter(Color rgbColor, int fineUnits4080)
+    public void ApplyFilter(Color rgbColor, int fineUnits1020)
     {
         if (_disposed)
             return;
 
-        int clampedUnits = Math.Clamp(fineUnits4080, 0, ColorFilterPresets.MaxFineUnits);
+        int clampedUnits = Math.Clamp(fineUnits1020, 0, ColorFilterPresets.MaxFineUnits);
         _currentColor = Color.FromArgb(255, rgbColor.R, rgbColor.G, rgbColor.B);
         _currentFineUnits = clampedUnits;
 
@@ -214,7 +214,7 @@ internal sealed class DimOverlayManager : IDisposable
             }
         }
 
-        public unsafe void ApplyState(Rectangle bounds, Color color, int fineUnits4080)
+        public unsafe void ApplyState(Rectangle bounds, Color color, int fineUnits1020)
         {
             if (bounds.Width <= 0 || bounds.Height <= 0)
                 return;
@@ -225,14 +225,14 @@ internal sealed class DimOverlayManager : IDisposable
                 return;
 
             int argb = color.ToArgb();
-            if (_lastRenderedUnits != fineUnits4080 || _lastRenderedArgb != argb)
+            if (_lastRenderedUnits != fineUnits1020 || _lastRenderedArgb != argb)
             {
-                FillBlueNoiseBuffer((uint*)_bitsPtr, bounds.Width, bounds.Height, color, fineUnits4080);
-                _lastRenderedUnits = fineUnits4080;
+                FillBlueNoiseBuffer((uint*)_bitsPtr, bounds.Width, bounds.Height, color, fineUnits1020);
+                _lastRenderedUnits = fineUnits1020;
                 _lastRenderedArgb = argb;
             }
 
-            if (_lastRenderedUnits == fineUnits4080 && _shown && _lastBounds != bounds)
+            if (_lastRenderedUnits == fineUnits1020 && _shown && _lastBounds != bounds)
             {
                 // Bounds moved without pixel change; UpdateLayeredWindow updates position + surface atomically below.
             }
@@ -282,20 +282,20 @@ internal sealed class DimOverlayManager : IDisposable
             PInvoke.SetWindowPos(hwnd, HWND.HWND_TOPMOST, 0, 0, 0, 0, flags);
         }
 
-        static unsafe void FillBlueNoiseBuffer(uint* pixels, int width, int height, Color rgb, int fineUnits4080)
+        static unsafe void FillBlueNoiseBuffer(uint* pixels, int width, int height, Color rgb, int fineUnits1020)
         {
-            int baseByte = Math.Clamp(fineUnits4080 >> 4, 0, 255);
-            int sub16 = fineUnits4080 & 15;
+            int baseByte = Math.Clamp(fineUnits1020 >> 2, 0, 255);
+            int sub4 = fineUnits1020 & 3;
 
             uint pixelLow = PackPremultipliedBgra(rgb, (byte)baseByte);
-            if (sub16 == 0 || baseByte >= 255)
+            if (sub4 == 0 || baseByte >= 255)
             {
                 new Span<uint>(pixels, width * height).Fill(pixelLow);
                 return;
             }
 
             uint pixelHigh = PackPremultipliedBgra(rgb, (byte)(baseByte + 1));
-            byte[] tile = BlueNoiseTile16;
+            byte[] tile = BlueNoiseTile4;
             nint baseAddr = (nint)pixels;
 
             // Parallel scanline fill completes 1920x1080 in <1 ms on multi-core CPUs; idle CPU between keypresses is 0%.
@@ -305,7 +305,7 @@ internal sealed class DimOverlayManager : IDisposable
                 int tileRow = (y & 255) << 8;
                 for (int x = 0; x < width; x++)
                 {
-                    rowPtr[x] = tile[tileRow | (x & 255)] < sub16 ? pixelHigh : pixelLow;
+                    rowPtr[x] = tile[tileRow | (x & 255)] < sub4 ? pixelHigh : pixelLow;
                 }
             });
         }

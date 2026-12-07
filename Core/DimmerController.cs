@@ -7,7 +7,7 @@ namespace DeepDimmer.Core;
 /// Owns the unified brightness state across <c>[-NegativeScaleLimit .. +100]</c>
 /// (<c>WindowsBrightness 0..100</c> and <c>FilterLevel 0..NegativeScaleLimit</c>, default <c>500</c>),
 /// mapping every discrete filter step through a strictly monotonic DICOM Barten JND lookup table onto the
-/// <c>0..4080</c> Blue-Noise per-pixel surface with zero wasted keypresses.
+/// <c>0..1020</c> Blue-Noise per-pixel surface with zero wasted keypresses.
 /// </summary>
 internal sealed class DimmerController : IDisposable
 {
@@ -40,9 +40,9 @@ internal sealed class DimmerController : IDisposable
     public int FilterLevel => _filterLevel;
     public int NegativeScaleLimit => _cachedScaleLimit > 0 ? _cachedScaleLimit : ClampScaleLimit(Settings.NegativeScaleLimit.Value);
     public bool HardwareBrightnessSupported => _hardwareBrightnessSupported;
-    public int CurrentFineUnits4080 { get; private set; }
-    public int CurrentBaseByte => CurrentFineUnits4080 >> 4;
-    public int CurrentSubStep16 => CurrentFineUnits4080 & 15;
+    public int CurrentFineUnits1020 { get; private set; }
+    public int CurrentBaseByte => CurrentFineUnits1020 >> 2;
+    public int CurrentSubStep4 => CurrentFineUnits1020 & 3;
     public Color CurrentFilterColor { get; private set; } = Color.Black;
 
     /// <summary>
@@ -149,7 +149,7 @@ internal sealed class DimmerController : IDisposable
         _filterLevel = Math.Clamp(_filterLevel + filterDelta, 0, limit);
         PersistFilterIfConfigured();
         RefreshVisuals(showOsd: Settings.ShowOsdIndicator.Value, forceNegativeOsd: true);
-        Log($"StepDecrease -> FilterLevel=-{_filterLevel}/{limit}; delta={filterDelta}; fineUnits={CurrentFineUnits4080}/4080", isRun: IsLogEnabled);
+        Log($"StepDecrease -> FilterLevel=-{_filterLevel}/{limit}; delta={filterDelta}; fineUnits={CurrentFineUnits1020}/1020", isRun: IsLogEnabled);
     }
 
     /// <summary>
@@ -176,7 +176,7 @@ internal sealed class DimmerController : IDisposable
 
             PersistFilterIfConfigured();
             RefreshVisuals(showOsd: Settings.ShowOsdIndicator.Value, forceNegativeOsd: _filterLevel > 0);
-            Log($"StepIncrease -> FilterLevel=-{_filterLevel}/{limit}; delta={filterDelta}; fineUnits={CurrentFineUnits4080}/4080", isRun: IsLogEnabled);
+            Log($"StepIncrease -> FilterLevel=-{_filterLevel}/{limit}; delta={filterDelta}; fineUnits={CurrentFineUnits1020}/1020", isRun: IsLogEnabled);
             return;
         }
 
@@ -285,7 +285,7 @@ internal sealed class DimmerController : IDisposable
         _cachedMaxOpacity = maxOp;
         _cachedPerceptual = perceptual;
         _fineUnitsLut = ColorFilterPresets.BuildFineUnitsLut(limit, maxOp, perceptual);
-        Log($"Rebuilt DICOM JND Blue-Noise LUT; scaleLimit={limit}; maxOpacity={maxOp}%; perceptual={perceptual}; maxUnits={_fineUnitsLut[^1]}/4080", isRun: IsLogEnabled);
+        Log($"Rebuilt DICOM JND Blue-Noise LUT; scaleLimit={limit}; maxOpacity={maxOp}%; perceptual={perceptual}; maxUnits={_fineUnitsLut[^1]}/1020", isRun: IsLogEnabled);
         return true;
     }
 
@@ -321,8 +321,8 @@ internal sealed class DimmerController : IDisposable
             Settings.CustomFilterHex.Value);
 
         int safeIdx = Math.Clamp(_filterLevel, 0, _fineUnitsLut.Length - 1);
-        CurrentFineUnits4080 = _fineUnitsLut[safeIdx];
-        _overlayManager.ApplyFilter(CurrentFilterColor, CurrentFineUnits4080);
+        CurrentFineUnits1020 = _fineUnitsLut[safeIdx];
+        _overlayManager.ApplyFilter(CurrentFilterColor, CurrentFineUnits1020);
 
         if (showOsd)
         {

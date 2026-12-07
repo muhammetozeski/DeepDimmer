@@ -9,7 +9,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <ApplicationIcon>Assets\DeepDimmer.ico</ApplicationIcon>
-    <Version>1.2.0</Version>
+    <Version>1.2.1</Version>
     <Product>DeepDimmer</Product>
     <Description>Unified Windows 11 hardware brightness and Blue-Noise sub-zero screen filter controller.</Description>
   </PropertyGroup>

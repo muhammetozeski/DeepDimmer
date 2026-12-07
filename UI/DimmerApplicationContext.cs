@@ -305,7 +305,7 @@ internal sealed class DimmerApplicationContext : ApplicationContext
             unifiedText,
             _controller.FilterLevel,
             _controller.NegativeScaleLimit,
-            _controller.CurrentFineUnits4080);
+            _controller.CurrentFineUnits1020);
         _trayStatusItem.Text = status;
 
         string tooltip = $"{Strings.AppTitle} ({unifiedText})";

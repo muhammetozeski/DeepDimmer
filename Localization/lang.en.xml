@@ -3,7 +3,7 @@
   <LanguageName>English</LanguageName>
   <s name="AppTitle">DeepDimmer</s>
   <s name="AppDescription">Sub-zero Blue-Noise precision screen dimming and color filter</s>
-  <s name="TrayStatusFormat">Scale: {0} | Filter: {1}/{2} (Blue-Noise {3}/4080)</s>
+  <s name="TrayStatusFormat">Scale: {0} | Filter: {1}/{2} (Blue-Noise {3}/1020)</s>
   <s name="TrayOpenSettings">Settings &amp; Control Panel...</s>
   <s name="TrayResetFilter">Reset Filter (0)</s>
   <s name="TrayExit">Exit Application</s>
@@ -15,7 +15,7 @@
   <s name="GroupColorAndEye">Color Filter &amp; Additional Options</s>
   <s name="LabelWindowsBrightness">Windows 11 Brightness (0 .. +100):</s>
   <s name="LabelFilterIntensityFormat">Negative Filter (0 .. -{0}):</s>
-  <s name="LabelAlphaReadout">Blue-Noise Output: {0} / 4080  (Base {1}/255 + {2}/16 pixel mix)</s>
+  <s name="LabelAlphaReadout">Blue-Noise Output: {0} / 1020  (Base {1}/255 + {2}/4 pixel mix)</s>
   <s name="LabelUnifiedReadout">Unified Scale (-{0} .. +100): {1}</s>
   <s name="ButtonResetFilterZero">Turn Off Filter (0)</s>
   <s name="HwBrightnessUnsupported">Hardware brightness is not supported on this display</s>

@@ -11,7 +11,7 @@ internal static class Strings
     // Application & Tray.
     public static string AppTitle = "DeepDimmer";
     public static string AppDescription = "Donanım sınırının altında Mavi Gürültü hassasiyetli ekran karartma ve renk filtresi";
-    public static string TrayStatusFormat = "Ölçek: {0} | Filtre: {1}/{2} (Mavi Gürültü {3}/4080)";
+    public static string TrayStatusFormat = "Ölçek: {0} | Filtre: {1}/{2} (Mavi Gürültü {3}/1020)";
     public static string TrayOpenSettings = "Ayarlar ve Kontrol Ekranı...";
     public static string TrayResetFilter = "Filtreyi Sıfırla (0)";
     public static string TrayExit = "Programı Sonlandır";
@@ -29,7 +29,7 @@ internal static class Strings
     // Live controls.
     public static string LabelWindowsBrightness = "Windows 11 Parlaklığı (0 .. +100):";
     public static string LabelFilterIntensityFormat = "Negatif Filtre (0 .. -{0}):";
-    public static string LabelAlphaReadout = "Mavi Gürültü Çıkışı: {0} / 4080  (Taban {1}/255 + {2}/16 piksel karışımı)";
+    public static string LabelAlphaReadout = "Mavi Gürültü Çıkışı: {0} / 1020  (Taban {1}/255 + {2}/4 piksel karışımı)";
     public static string LabelUnifiedReadout = "Birleşik Ölçek (-{0} .. +100): {1}";
     public static string ButtonResetFilterZero = "Filtreyi Kapat (0)";
     public static string HwBrightnessUnsupported = "Donanım parlaklığı bu ekranda desteklenmiyor";

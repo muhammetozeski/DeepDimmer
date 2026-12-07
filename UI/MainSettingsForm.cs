@@ -750,9 +750,9 @@ internal sealed class MainSettingsForm : Form
 
             _lblAlphaReadout.Text = string.Format(
                 Strings.LabelAlphaReadout,
-                _controller.CurrentFineUnits4080,
+                _controller.CurrentFineUnits1020,
                 _controller.CurrentBaseByte,
-                _controller.CurrentSubStep16);
+                _controller.CurrentSubStep4);
 
             int unified = _controller.UnifiedScaleValue;
             string unifiedText = unified > 0 ? $"+{unified}" : unified.ToString(CultureInfo.InvariantCulture);

@@ -7,12 +7,12 @@ namespace DeepDimmer.Core;
 /// <summary>
 /// Defines optically grounded screen filter color presets, hex/RGB parsers, and the NEMA DICOM PS3.14
 /// Barten human-eye JND lookup table that maps any user-configured negative scale (<c>0..NegativeScaleLimit</c>,
-/// default <c>500</c>) strictly monotonically onto the <c>0..4080</c> Blue-Noise sub-pixel alpha grid.
+/// default <c>500</c>) strictly monotonically onto the <c>0..1020</c> Blue-Noise sub-pixel alpha grid.
 /// </summary>
 internal static class ColorFilterPresets
 {
-    /// <summary>Total physical Blue-Noise sub-steps across <c>0..255</c> (<c>255 * 16 = 4080</c>).</summary>
-    public const int MaxFineUnits = 4080;
+    /// <summary>Total physical Blue-Noise sub-steps across <c>0..255</c> (<c>255 * 4 = 1020</c>).</summary>
+    public const int MaxFineUnits = 1020;
 
     public const string PureBlackId = "PureBlack";
     public const string ScotopicRedId = "ScotopicRed";
@@ -127,7 +127,7 @@ internal static class ColorFilterPresets
 
     /// <summary>
     /// Builds a lookup table of length <c>scaleLimit + 1</c> mapping each discrete user dimmer step
-    /// (<c>0..scaleLimit</c>) onto the <c>0..4080</c> Blue-Noise pixel grid without dead/duplicate steps.
+    /// (<c>0..scaleLimit</c>) onto the <c>0..1020</c> Blue-Noise pixel grid without dead/duplicate steps.
     /// </summary>
     public static int[] BuildFineUnitsLut(int scaleLimit, int maxOpacityPercent, bool usePerceptualCurve)
     {
@@ -169,7 +169,7 @@ internal static class ColorFilterPresets
             }
         }
 
-        // When targetMaxUnits >= n (e.g. default scaleLimit=500, targetMaxUnits=3998), enforce strict monotonicity
+        // When targetMaxUnits >= n (e.g. default scaleLimit=500, targetMaxUnits=1000), enforce strict monotonicity
         // lut[0] < lut[1] < ... < lut[n] so NOT A SINGLE 1-point step ever produces zero pixel change.
         if (targetMaxUnits >= n)
         {
